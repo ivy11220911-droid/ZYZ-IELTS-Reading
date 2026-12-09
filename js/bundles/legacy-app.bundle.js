@@ -661,7 +661,7 @@
     const title = document.createElement('h4');
     title.textContent = '选择导入模式';
     const desc = document.createElement('p');
-    desc.textContent = '请选择适合当前场景的数据导入策略';
+    desc.textContent = '支持 Atlas 和 PASSAGE 简化版的 JSON 备份。PASSAGE 备份会增量导入。';
 
     const options = document.createElement('div');
     options.className = 'import-mode-options-lite';
@@ -844,7 +844,22 @@
       try {
         const payload = Array.isArray(data) ? { records: data } : data;
         const preview = await window.AppData.backups.previewImport(payload, { practiceMode: mode === 'replace' ? 'replace' : 'merge' });
-        if (preview.destructive) {
+        const passage = preview.format === 'passage-backup';
+        if (passage) {
+          const practice = preview.practice;
+          const summary = [
+            `PASSAGE 备份可新增 ${practice.importedCount} 条练习记录，已有 ${practice.alreadyImported} 条。`,
+            ...preview.warnings
+          ];
+          if (!practice.importedCount) {
+            window.showMessage && window.showMessage(summary.join(' '), 'info');
+            return;
+          }
+          if (!window.confirm([...summary, '', '现有 Atlas 记录会保留。是否导入？'].join('\n'))) {
+            try { window.AppOperationDiagnostics?.breadcrumb('import', 'import', 'cancelled', { operation: operationId }); } catch (_) { }
+            return;
+          }
+        } else if (preview.destructive) {
           const practice = preview.practice || {};
           const summary = [
             '这次导入会删除现有数据。',
@@ -3526,6 +3541,78 @@ window.addEventListener('beforeunload', () => {
   const REPLAY_TRIGGER_SELECTOR =
     '#practice-record-modal .record-summary-replay-trigger';
 
+  const CONTEXT_HINTS = [
+    {
+      id: 'browse-remember-position', view: 'browse-view',
+      anchor: '#browse-title-trigger[aria-pressed]', header: '.browse-title-bar', after: '#browse-title',
+      text: '点标题旁的书本图标可开关「列表位置记录」。开启后，返回对应列表会优先找到上次作答的题目。'
+    },
+    {
+      id: 'reading-notebook', view: 'bookshelf-view',
+      anchor: '[data-action="open-global-notebook"]', header: '.bookshelf-topbar',
+      text: '点「我的生词本」，可以查找各篇精读时收录的词，并朗读或导出。'
+    }
+  ];
+
+  const READING_FEATURE_STEPS = [
+    {
+      id: 'reading-word-collection',
+      target: '#browse-view.active #exam-list-container [data-action="vocab-book"]:not([disabled])',
+      fallbackTarget: '#browse-view.active #browse-title',
+      title: '精读时收集生词',
+      content: '在「题库浏览」找到阅读题，点「精读」。在原文中划选英文词或短语，就会高亮并收进本篇生词本。点精读页里的「生词本」可以核对。',
+      position: 'top',
+      activateView: 'browse',
+      waitForTarget: true
+    },
+    {
+      id: 'reading-notebook',
+      target: '#bookshelf-view.active:not([hidden]) [data-action="open-global-notebook"]',
+      title: '在书架复习生词',
+      content: '从「更多 → 书架」进入这里。点「我的生词本」查看各篇收录的词，可按单词或篇目搜索，也能朗读和导出。',
+      position: 'bottom',
+      activateView: 'bookshelf',
+      waitForTarget: true
+    },
+    {
+      id: 'reading-memorize',
+      target: '#more-view.active [data-action="open-reading-memorize"]',
+      title: '阅读背题模式',
+      content: '在「更多」点「阅读背题」，选一道可在线作答的阅读题，再点「选择背题」。题页显示答案、解析和原文定位。想遮掉答案自己做时，点「重置测试」。',
+      position: 'top',
+      activateView: 'more'
+    },
+    {
+      id: 'browse-remember-position',
+      target: '#browse-view.active #browse-title-trigger',
+      title: '让题库记住列表位置',
+      content: '点「题库浏览」标题左侧的书本图标即可开关。开启后，回到对应分类时会优先定位上次作答的题目。把鼠标停在图标上可以查看当前状态。',
+      position: 'bottom',
+      activateView: 'browse'
+    }
+  ].map((step) => Object.assign({ showPrev: true, showSkip: true, disableHighlightPointer: true, lockPointer: true }, step));
+
+  const FEATURE_TOUR = [
+    {
+      id: 'welcome',
+      title: '近期功能引导',
+      content: '看看怎么收词和复习、使用阅读背题，以及让题库记住上次做到哪里。',
+      position: 'center',
+      nextText: '开始查看',
+      fullTour: true
+    },
+    ...READING_FEATURE_STEPS,
+    {
+      id: 'features-complete',
+      target: null,
+      title: '现在可以试试看',
+      content: '题库已打开。可以点标题旁的书本图标调整列表位置记录，或挑一道阅读题开始精读。',
+      position: 'center',
+      showPrev: true,
+      nextText: '完成'
+    }
+  ];
+
   // 默认步骤配置
   const DEFAULT_STEPS = [
     {
@@ -3725,6 +3812,7 @@ window.addEventListener('beforeunload', () => {
       activateView: 'settings',
       disableHighlightPointer: true
     },
+    ...READING_FEATURE_STEPS,
     {
       id: 'completion',
       target: null,
@@ -3760,13 +3848,16 @@ window.addEventListener('beforeunload', () => {
   class TourStateManager {
     constructor() {
       this._state = { completed: false, currentStep: 0, lastShown: null };
+      this.hadLicenseConsent = false;
       this.ready = this._load();
     }
 
     async _load() {
       if (!global.AppData || !global.AppData.preferences) return;
       await global.AppData.ready;
-      const stored = await global.AppData.preferences.getOnboarding();
+      const preferences = global.AppData.preferences;
+      const [stored, consent] = await Promise.all([preferences.getOnboarding(), preferences.getConsent?.()]);
+      this.hadLicenseConsent = consent?.hasSeenGplLicense === true;
       this._state = {
         completed: stored.completed === true || stored.completed === 'true',
         currentStep: Number.isFinite(Number(stored.currentStep)) ? Number(stored.currentStep) : 0,
@@ -3804,6 +3895,147 @@ window.addEventListener('beforeunload', () => {
     reset() {
       this._state = { completed: false, currentStep: 0, lastShown: null };
       this._persist();
+    }
+  }
+
+  class ContextualFeatureHints {
+    constructor() {
+      this._seen = new Set();
+      this._checking = new Set();
+      this._visible = null;
+      this._paused = false;
+    }
+
+    init() {
+      if (this._observer || typeof global.MutationObserver !== 'function') return;
+      const sync = () => this._sync();
+      this._observer = new global.MutationObserver(sync);
+      for (const { view } of CONTEXT_HINTS) {
+        const root = document.getElementById(view);
+        if (root) this._observer.observe(root, { attributes: true, attributeFilter: ['class', 'hidden'] });
+      }
+      const browseButton = document.getElementById('browse-title-trigger');
+      const bookshelf = document.getElementById('bookshelf-root');
+      const license = document.getElementById('license-modal');
+      if (browseButton) this._observer.observe(browseButton, { attributes: true, attributeFilter: ['aria-pressed'] });
+      if (bookshelf) this._observer.observe(bookshelf, { childList: true });
+      if (license) this._observer.observe(license, { attributes: true, attributeFilter: ['class'] });
+      document.addEventListener('visibilitychange', sync);
+      this._sync();
+    }
+
+    pause(paused) {
+      this._paused = paused;
+      if (this._observer) this._sync();
+    }
+
+    markSeen(id) {
+      if (this._seen.has(id)) return;
+      this._seen.add(id);
+      global.AppData?.preferences?.markFeatureHintSeen?.(id).catch((error) => {
+        console.warn('[Onboarding] 保存入口提示失败:', error);
+      });
+    }
+
+    _activeHint() {
+      if (this._paused || document.hidden || document.querySelector('#license-modal.show')) return;
+      return CONTEXT_HINTS.find(({ view }) => document.getElementById(view)?.matches('.active:not([hidden])'));
+    }
+
+    _anchor(config) {
+      const anchor = document.getElementById(config.view)?.querySelector(config.anchor);
+      return anchor?.getClientRects().length && anchor.closest(config.header) ? anchor : null;
+    }
+
+    _sync() {
+      const config = this._activeHint();
+      if (this._visible && this._visible.config !== config) this._dismiss();
+      if (!config) return;
+      const anchor = this._anchor(config);
+      if (!anchor) return;
+      if (this._visible) {
+        if (this._visible.anchor !== anchor || !this._visible.panel.isConnected) this._attach(anchor);
+      } else if (!this._seen.has(config.id) && !this._checking.has(config.id)) {
+        void this._check(config);
+      }
+    }
+
+    async _check(config) {
+      this._checking.add(config.id);
+      try {
+        const saved = await global.AppData.preferences.getFeatureHints();
+        for (const { id } of CONTEXT_HINTS) if (saved[id] === true) this._seen.add(id);
+        if (this._activeHint() !== config || this._seen.has(config.id) || this._visible) return;
+        const anchor = this._anchor(config);
+        if (anchor) this._show(config, anchor);
+      } catch (error) {
+        console.warn('[Onboarding] 读取入口提示失败:', error);
+      } finally {
+        this._checking.delete(config.id);
+      }
+    }
+
+    _show(config, anchor) {
+      const panel = document.createElement('div');
+      panel.className = 'context-feature-hint';
+      panel.dataset.featureHint = config.id;
+      const message = document.createElement('p');
+      message.id = `feature-hint-${config.id}`;
+      message.setAttribute('role', 'status');
+      message.textContent = config.text;
+      const dismiss = document.createElement('button');
+      dismiss.type = 'button';
+      dismiss.textContent = '知道了';
+      dismiss.addEventListener('click', () => {
+        const focused = document.activeElement === dismiss;
+        const control = this._visible?.anchor;
+        this._dismiss(true);
+        if (focused) control?.focus({ preventScroll: true });
+      });
+      panel.append(message, dismiss);
+      const visible = this._visible = { config, panel, messageId: message.id, onActivation: () => this._dismiss(true) };
+      this._attach(anchor);
+      if (typeof global.IntersectionObserver !== 'function') {
+        this.markSeen(config.id);
+        return;
+      }
+      visible.observer = new global.IntersectionObserver((entries, observer) => {
+        if (this._visible === visible && this._activeHint() === config && entries.some((entry) => entry.intersectionRatio >= .4)) {
+          this.markSeen(config.id);
+          observer.disconnect();
+        }
+      }, { threshold: .4 });
+      visible.observer.observe(panel);
+    }
+
+    _attach(anchor) {
+      const visible = this._visible;
+      this._detach();
+      visible.anchor = anchor;
+      const describedBy = anchor.getAttribute('aria-describedby');
+      anchor.setAttribute('aria-describedby', [describedBy, visible.messageId].filter(Boolean).join(' '));
+      anchor.addEventListener('click', visible.onActivation, true);
+      const header = anchor.closest(visible.config.header);
+      const sibling = visible.config.after ? header.querySelector(visible.config.after) : null;
+      (sibling || header).after(visible.panel);
+    }
+
+    _detach() {
+      const { anchor, messageId, onActivation } = this._visible;
+      if (!anchor) return;
+      anchor.removeEventListener('click', onActivation, true);
+      const remaining = (anchor.getAttribute('aria-describedby') || '').split(/\s+/).filter((id) => id && id !== messageId);
+      if (remaining.length) anchor.setAttribute('aria-describedby', remaining.join(' '));
+      else anchor.removeAttribute('aria-describedby');
+    }
+
+    _dismiss(acknowledged = false) {
+      if (!this._visible) return;
+      if (acknowledged) this.markSeen(this._visible.config.id);
+      this._visible.observer?.disconnect();
+      this._detach();
+      this._visible.panel.remove();
+      this._visible = null;
     }
   }
 
@@ -3886,12 +4118,13 @@ window.addEventListener('beforeunload', () => {
       el.style.pointerEvents = options.disablePointer ? 'none' : 'auto';
 
       el.classList.add('onboarding-highlight');
+      el.classList.toggle('onboarding-highlight--passive', !!options.disablePointer);
     }
 
     clearHighlight() {
       if (this._highlightEl) {
         const el = this._highlightEl;
-        el.classList.remove('onboarding-highlight');
+        el.classList.remove('onboarding-highlight', 'onboarding-highlight--passive');
 
         if (el._originalOnboardingStyles) {
           el.style.position = el._originalOnboardingStyles.position;
@@ -3968,6 +4201,12 @@ window.addEventListener('beforeunload', () => {
       this._tooltip.style.top = top + 'px';
       this._tooltip.style.left = left + 'px';
       this._tooltip.style.transform = 'none';
+      const arrow = this._tooltip.querySelector('.onboarding-tooltip__arrow');
+      if (position === 'top' || position === 'bottom') {
+        arrow.style.left = `${Math.max(14, Math.min(rect.left + rect.width / 2 - left, tooltipRect.width - 14))}px`;
+      } else {
+        arrow.style.top = `${Math.max(14, Math.min(rect.top + rect.height / 2 - top, tooltipRect.height - 14))}px`;
+      }
     }
 
     _addArrow(direction) {
@@ -4000,7 +4239,7 @@ window.addEventListener('beforeunload', () => {
       `;
 
       requestAnimationFrame(() => {
-        this._tooltip.classList.add('is-visible');
+        this._tooltip?.classList.add('is-visible');
       });
     }
 
@@ -4012,12 +4251,15 @@ window.addEventListener('beforeunload', () => {
           <div class="onboarding-welcome__icon">🎓</div>
           <h3 class="onboarding-tooltip__title">${step.title}</h3>
           <p class="onboarding-tooltip__content">${step.content}</p>
-          <button class="onboarding-tooltip__btn onboarding-tooltip__btn--primary" data-action="next" style="margin-top: 16px;">${step.nextText}</button>
+          <div class="onboarding-welcome__actions">
+            ${step.fullTour ? '<button class="onboarding-tooltip__btn onboarding-tooltip__btn--secondary" data-action="full-tour">完整引导</button>' : ''}
+            <button class="onboarding-tooltip__btn onboarding-tooltip__btn--primary" data-action="next">${step.nextText}</button>
+          </div>
         </div>
       `;
 
       requestAnimationFrame(() => {
-        this._tooltip.classList.add('is-visible');
+        this._tooltip?.classList.add('is-visible');
       });
     }
 
@@ -4047,6 +4289,7 @@ window.addEventListener('beforeunload', () => {
     constructor(config = {}) {
       this._stateManager = new TourStateManager();
       this._renderer = new TourRenderer();
+      this._featureHints = new ContextualFeatureHints();
       this._baseSteps = config.steps || DEFAULT_STEPS;
       this._steps = cloneSteps(this._baseSteps);
       this._currentStep = 0;
@@ -4066,13 +4309,16 @@ window.addEventListener('beforeunload', () => {
       this._boundTouchBlock = null;
       this._boundKeyScrollBlock = null;
       this._savedScrollTop = 0;
+      this._rememberProgress = true;
     }
 
-    async init() {
+    async init({ contextOnly = false } = {}) {
       await this._stateManager.ready;
-      if (this._stateManager.isCompleted()) {
-        return;
+      const completed = this._stateManager.isCompleted();
+      if (completed || (contextOnly && this._stateManager.hadLicenseConsent)) {
+        this._featureHints.init();
       }
+      if (completed || contextOnly) return;
 
       this._startTimer = setTimeout(() => {
         this._startTimer = null;
@@ -4080,14 +4326,20 @@ window.addEventListener('beforeunload', () => {
       }, 1500);
     }
 
-    start(fromBeginning = false) {
+    start(fromBeginning = false, steps = this._baseSteps, rememberProgress = true) {
       if (this._isActive) return;
+      if (this._startTimer !== null) {
+        clearTimeout(this._startTimer);
+        this._startTimer = null;
+      }
 
       // 每次启动使用步骤副本，避免限级回放补丁污染默认配置
-      this._steps = cloneSteps(this._baseSteps);
+      this._steps = cloneSteps(steps);
+      this._rememberProgress = rememberProgress;
       this._currentStep = fromBeginning ? 0 : this._stateManager.getCurrentStep();
       this._lifecycleToken += 1;
       this._isActive = true;
+      this._featureHints.pause(true);
       this._inSubSteps = false;
       this._currentSubStep = 0;
       this._lastDemoInjectResult = null;
@@ -4116,12 +4368,12 @@ window.addEventListener('beforeunload', () => {
         this._startTimer = null;
       }
       this._cancelSelectorWaits();
-      this._clearDemoRecordPreview();
-      void this._cleanupDemoRecord();
+      if (this._rememberProgress) void this._cleanupDemoRecord();
       this._clearClickWait();
       this._unlockScroll();
       this._unlockPointer();
       this._renderer.destroy();
+      this._featureHints.pause(false);
 
       if (this._boundKeyHandler) {
         document.removeEventListener('keydown', this._boundKeyHandler);
@@ -4296,7 +4548,6 @@ window.addEventListener('beforeunload', () => {
       this._currentStep = step;
       this._inSubSteps = false;
       this._currentSubStep = 0;
-      this._stateManager.setStep(step);
       this._showCurrentStep();
     }
 
@@ -4307,6 +4558,10 @@ window.addEventListener('beforeunload', () => {
 
     _activateView(viewId) {
       if (!viewId) return;
+      if (viewId === 'bookshelf') {
+        global.app?.navigateToView?.(viewId);
+        return;
+      }
 
       const navMap = {
         overview: '[data-view="overview"]',
@@ -4354,7 +4609,7 @@ window.addEventListener('beforeunload', () => {
         return;
       }
 
-      this._stateManager.setStep(this._currentStep);
+      if (this._rememberProgress) this._stateManager.setStep(this._currentStep);
       this._clearClickWait();
       this._activateView(step.activateView);
 
@@ -4980,16 +5235,19 @@ window.addEventListener('beforeunload', () => {
       }
     }
 
-    _showStepContent(step) {
+    async _showStepContent(step) {
+      const token = this._lifecycleToken;
+      const isCurrent = () => this._isActive && token === this._lifecycleToken && this._steps[this._currentStep] === step;
+      const awaitedTarget = step.waitForTarget ? await this._waitForSelector(step.target, 2500, token) : null;
+      if (!isCurrent()) return;
       setTimeout(() => {
-        if (!this._isActive) return;
+        if (!isCurrent()) return;
 
         this._renderer._tooltip?.classList.remove('is-visible');
         this._lockScroll();
 
-        const targetEl = step.target ? document.querySelector(step.target) : null;
-        this._highlightTarget(targetEl, { disablePointer: step.disableHighlightPointer });
-        this._renderer.positionTooltip(targetEl, step.position, step.offsetY);
+        const targetEl = (awaitedTarget?.isConnected && awaitedTarget) || (step.target && document.querySelector(step.target))
+          || (step.fallbackTarget && document.querySelector(step.fallbackTarget)) || null;
 
         if (step.id === 'welcome') {
           this._renderer.showWelcome(step);
@@ -4997,7 +5255,13 @@ window.addEventListener('beforeunload', () => {
           this._renderer.renderTooltipContent(step, this._currentStep, this._steps.length);
         }
 
+        this._highlightTarget(targetEl, { disablePointer: step.disableHighlightPointer });
+        this._renderer.positionTooltip(targetEl, step.position, step.offsetY);
         this._bindButtonActions();
+        if (targetEl && CONTEXT_HINTS.some(({ id }) => id === step.id)) this._featureHints.markSeen(step.id);
+        if (!this._rememberProgress) {
+          this._renderer._tooltip?.querySelector('[data-action="next"]')?.focus({ preventScroll: true });
+        }
       }, 100);
     }
 
@@ -5056,6 +5320,11 @@ window.addEventListener('beforeunload', () => {
             case 'skip':
               this._skip();
               break;
+            case 'full-tour':
+              this._steps = cloneSteps(this._baseSteps);
+              this._rememberProgress = true;
+              this.goToStep(0);
+              break;
           }
         });
       });
@@ -5106,7 +5375,7 @@ window.addEventListener('beforeunload', () => {
     }
 
     _complete() {
-      this._stateManager.markCompleted();
+      if (this._rememberProgress) this._stateManager.markCompleted();
       this.stop();
     }
 
@@ -5128,8 +5397,9 @@ window.addEventListener('beforeunload', () => {
   const tour = new OnboardingTour();
 
   global.OnboardingTour = {
-    init: () => tour.init(),
+    init: (options) => tour.init(options),
     start: (fromBeginning) => tour.start(fromBeginning),
+    startFeatures: () => tour.start(true, FEATURE_TOUR, false),
     stop: () => tour.stop(),
     reset: () => tour.reset(),
     getStatus: () => tour.getStatus(),

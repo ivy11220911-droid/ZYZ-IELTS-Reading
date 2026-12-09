@@ -1,0 +1,411 @@
+html:has(.atlas-review[open]) { overflow: hidden; }
+
+.atlas-review {
+    --review-ink: #22221f;
+    --review-paper: #f1efe8;
+    --review-lime: #d8f340;
+    --review-violet: #bcb0fb;
+    --review-red: #e96450;
+    --review-mustard: #f0c55a;
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    width: min(980px, calc(100% - 48px));
+    max-width: none;
+    max-height: calc(100dvh - 44px);
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid #44443b;
+    border-radius: 7px;
+    background: var(--review-ink);
+    color: var(--review-paper);
+    box-shadow: 0 28px 100px #0007;
+    font: 500 16px/1.45 system-ui, "Microsoft YaHei", sans-serif;
+    text-align: left;
+}
+
+.atlas-review::backdrop { background: #11110dd9; }
+
+.atlas-review__shell {
+    display: flex;
+    flex-direction: column;
+    max-height: inherit;
+}
+
+.atlas-review__header, .atlas-review__footer {
+    position: relative;
+    flex: none;
+    align-items: center;
+    padding-inline: clamp(12px, 3vw, 30px);
+    background: var(--review-ink);
+    color: var(--review-paper);
+}
+
+.atlas-review__header { display: flex; min-height: 60px; gap: .7rem; }
+.atlas-review__brand { margin-right: auto; font-size: .82rem; font-weight: 900; letter-spacing: .14em; }
+.atlas-review__select, .atlas-review__close, .atlas-review__button {
+    box-sizing: border-box;
+    min-height: 40px;
+    border: 1px solid currentColor;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+}
+
+.atlas-review .atlas-review__select {
+    padding: 0 .6rem;
+    border-color: var(--review-paper);
+    border-radius: 3px;
+    background: var(--review-paper);
+    color: var(--review-ink);
+    color-scheme: light;
+    font-size: .85rem;
+}
+
+.atlas-review__select option { background: var(--review-paper); color: var(--review-ink); }
+.atlas-review__close { width: 42px; border: 0; border-radius: 50%; font-size: 1.8rem; line-height: 1; cursor: pointer; }
+.atlas-review__button { padding: .45rem .95rem; border-radius: 99px; font-size: .88rem; font-weight: 750; cursor: pointer; }
+.atlas-review__button--primary { border-color: var(--review-lime); background: var(--review-lime); color: var(--review-ink); }
+.atlas-review__button:disabled { visibility: hidden; }
+.atlas-review__button:hover:enabled, .atlas-review__close:hover { filter: brightness(.85); }
+.atlas-review :is(button, select):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+.atlas-review__button--primary:focus-visible { outline-color: var(--review-lime); }
+.atlas-review .atlas-review__select:focus-visible { outline-color: var(--review-lime); }
+
+.atlas-review__progress {
+    display: flex;
+    flex: none;
+    gap: 5px;
+    min-height: 3px;
+    margin: 0 clamp(12px, 3vw, 30px) 11px;
+}
+
+.atlas-review__progress span { flex: 1; height: 3px; border-radius: 2px; background: #626256; }
+.atlas-review__progress .is-filled { background: var(--review-lime); }
+.atlas-review__stage { position: relative; display: flex; flex-direction: column; min-height: 0; isolation: isolate; }
+.atlas-review__deck { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.atlas-review__transition { position: absolute; inset: 0; overflow: hidden; z-index: 1; pointer-events: none; }
+.atlas-review__transition .atlas-review__poster { position: absolute; margin: 0; }
+.atlas-review__stage .atlas-review__transition .atlas-review__poster *,
+.atlas-review__stage .atlas-review__transition .atlas-review__poster *::before { animation: none; }
+.atlas-review__transition-shape { position: absolute; top: 0; left: 0; width: 1px; height: 1px; transform-origin: top left; }
+.atlas-review__poster.is-measuring .atlas-review__ranking li { animation: none; }
+.atlas-review__footer { display: grid; grid-template-columns: 1fr auto 1fr; gap: .55rem; min-height: 68px; }
+.atlas-review [hidden] { display: none; }
+.atlas-review__footer .atlas-review__button:first-child { justify-self: start; }
+.atlas-review__footer .atlas-review__button:last-child { justify-self: end; }
+.atlas-review__page { font-size: .78rem; font-variant-numeric: tabular-nums; }
+
+.atlas-review__poster {
+    --poster-bg: var(--review-paper);
+    --poster-fg: var(--review-ink);
+    --poster-accent: var(--review-lime);
+    position: relative;
+    display: grid;
+    align-items: center;
+    min-height: clamp(440px, 65dvh, 565px);
+    box-sizing: border-box;
+    padding: clamp(30px, 5vw, 65px) clamp(24px, 8vw, 104px);
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--poster-bg);
+    color: var(--poster-fg);
+}
+
+.atlas-review__poster[data-paper="ink"] { --poster-bg: var(--review-ink); --poster-fg: var(--review-paper); }
+.atlas-review__poster--volume, .atlas-review__poster--vocabulary { --poster-accent: var(--review-violet); }
+.atlas-review__poster--rhythm, .atlas-review__poster--ranking { --poster-accent: var(--review-red); }
+.atlas-review__poster--accuracy { --poster-accent: var(--review-mustard); }
+
+.atlas-review__print {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image: radial-gradient(circle, #55554b35 .55px, transparent .85px),
+        radial-gradient(circle, #55554b27 .45px, transparent .85px);
+    background-position: 0 0, 3px 2px;
+    background-size: 7px 9px, 11px 7px;
+    pointer-events: none;
+}
+
+.atlas-review__print::before, .atlas-review__print::after { content: ""; position: absolute; }
+.atlas-review__poster--cover .atlas-review__print::before {
+    inset: -38% -20% -32% 44%;
+    transform: rotate(-27deg);
+    border-radius: 47%;
+    background: repeating-radial-gradient(ellipse at 62% 49%, var(--review-ink) 0 18px, transparent 19px 37px);
+    -webkit-mask-image: linear-gradient(90deg, transparent, black 32%);
+    mask-image: linear-gradient(90deg, transparent, black 32%);
+}
+
+.atlas-review__poster--cover .atlas-review__print::after {
+    width: 39%;
+    height: 67%;
+    right: 5%;
+    top: 3%;
+    transform: rotate(-37deg) skew(4deg, 9deg);
+    border: 2px solid var(--review-ink);
+    border-radius: 64% 36% 70% 31%;
+    box-shadow: 13px 11px 0 -11px var(--review-paper), 16px 14px 0 -12px var(--review-ink);
+}
+
+.atlas-review__poster--volume .atlas-review__print::before,
+.atlas-review__poster--vocabulary .atlas-review__print::before {
+    width: 260px;
+    height: 260px;
+    right: -102px;
+    bottom: -121px;
+    transform: rotate(-28deg);
+    background: conic-gradient(var(--review-paper) 25%, transparent 0 50%, var(--review-paper) 0 75%, transparent 0) 0 0 / 36px 36px;
+    opacity: .78;
+}
+
+.atlas-review__poster--rhythm .atlas-review__print::before,
+.atlas-review__poster--ranking .atlas-review__print::before {
+    inset: -33px -70px auto auto;
+    width: 265px;
+    height: 103px;
+    transform: rotate(11deg);
+    background: radial-gradient(circle, var(--poster-accent) 5px, transparent 5.5px) 0 0 / 22px 22px;
+}
+
+.atlas-review__poster--summary .atlas-review__print::after {
+    inset: auto -36px -32px auto;
+    width: 200px;
+    height: 83px;
+    transform: rotate(-24deg);
+    background: repeating-linear-gradient(90deg, var(--poster-fg) 0 8px, transparent 8px 17px);
+}
+
+.atlas-review__poster--accuracy .atlas-review__print::after {
+    width: 182px;
+    height: 182px;
+    inset: auto -40px -36px auto;
+    border-radius: 50%;
+    border: 2px solid var(--poster-fg);
+    background: repeating-radial-gradient(circle at center, var(--poster-accent) 0 11px, transparent 11px 19px);
+}
+
+.atlas-review__body {
+    width: min(100%, 700px);
+    position: relative;
+    margin: 0 auto;
+}
+
+.atlas-review__heading {
+    margin: 0 0 .55em;
+    color: inherit;
+    font: 900 clamp(25px, 4.5vw, 49px)/1.08 system-ui, "Microsoft YaHei", sans-serif;
+    letter-spacing: -.045em;
+    overflow-wrap: anywhere;
+}
+
+.atlas-review__heading:focus { outline: none; }
+.atlas-review__poster--cover .atlas-review__body { margin-top: -1.4rem; }
+.atlas-review__poster--cover .atlas-review__heading {
+    display: table;
+    position: relative;
+    padding: .12em .3em .2em;
+    transform: rotate(-4deg);
+    background: var(--review-ink);
+    color: var(--review-paper);
+    font-size: clamp(36px, 7vw, 81px);
+    letter-spacing: -.07em;
+}
+
+.atlas-review__year-mark {
+    width: max-content;
+    margin: 0 0 -.15em -.03em;
+    transform: rotate(-8deg) skew(-9deg);
+    color: var(--review-lime);
+    -webkit-text-stroke: 2px var(--review-ink);
+    text-shadow: 5px 7px 0 var(--review-ink);
+    font: 950 clamp(82px, 19vw, 221px)/.9 "Arial Black", Arial, sans-serif;
+    letter-spacing: -.1em;
+}
+
+.atlas-review__note { width: fit-content; max-width: 100%; margin: 15px 0 0; font-size: .8rem; font-weight: 650; }
+.atlas-review__poster--cover .atlas-review__note {
+    padding: 5px 8px;
+    border-left: 3px solid var(--review-lime);
+    background: var(--review-paper);
+}
+
+.atlas-review__figure { display: grid; gap: .15em; margin: 0 0 28px; }
+.atlas-review__figure strong {
+    color: var(--poster-accent);
+    font: 950 clamp(60px, 15vw, 153px)/.9 "Arial Black", Arial, sans-serif;
+    letter-spacing: -.09em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.atlas-review__poster--accuracy .atlas-review__figure strong { -webkit-text-stroke: 2px var(--review-ink); text-shadow: 4px 4px var(--review-ink); }
+.atlas-review__figure span { font-size: clamp(16px, 2.7vw, 23px); font-weight: 800; }
+.atlas-review__figure-rule { display: block; width: clamp(108px, 23vw, 245px); height: 4px; margin-top: .28rem; background: var(--poster-accent); }
+
+.atlas-review__metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 0; }
+.atlas-review__metric {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    min-width: 0;
+    padding: .65rem .8rem;
+    border: 1px solid currentColor;
+    background: var(--poster-bg);
+}
+.atlas-review__metric dt { font-size: .76rem; }
+.atlas-review__metric dd { margin: 0 0 .07em; font-size: clamp(19px, 3.1vw, 33px); line-height: 1.2; font-weight: 850; overflow-wrap: anywhere; }
+.atlas-review__poster--summary .atlas-review__metric:first-child { background: var(--review-lime); }
+.atlas-review__poster--summary .atlas-review__metrics { gap: 5px; }
+.atlas-review__poster--vocabulary .atlas-review__metric dd { color: var(--review-violet); }
+
+.atlas-review__months {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: end;
+    height: 140px;
+    list-style: none;
+    gap: 5px;
+    padding: 24px 0 0;
+    margin: .8rem 0 1.25rem;
+    border-bottom: 1px solid var(--review-ink);
+}
+.atlas-review__month { position: relative; height: 100%; }
+.atlas-review__month-bar {
+    position: absolute;
+    inset: auto 0 22px;
+    height: max(1px, calc((100% - 22px) * var(--bar-ratio)));
+}
+.atlas-review__month-bar::before {
+    position: absolute;
+    inset: 0;
+    background: var(--review-ink);
+    content: "";
+}
+.atlas-review__month-bar.is-peak::before { background: var(--review-red); }
+.atlas-review__month-count, .atlas-review__month-label { position: absolute; display: block; inset-inline: 0; text-align: center; font-size: .71rem; font-weight: 750; }
+.atlas-review__month-count { bottom: calc(100% + 2px); }
+.atlas-review__month-label { bottom: 0; }
+.atlas-review__month.is-future { opacity: .6; }
+.atlas-review__month.is-future .atlas-review__month-bar::before { background: transparent; border-bottom: 1px dashed currentColor; }
+
+.atlas-review__ranking { display: grid; gap: 12px; margin: 1.3rem 0 0; padding: 0; list-style: none; counter-reset: atlas-review-rank; }
+.atlas-review__ranking li { display: grid; grid-template-columns: 2ch minmax(0, 1fr) auto; gap: .65rem; align-items: center; counter-increment: atlas-review-rank; }
+.atlas-review__ranking li::before { content: counter(atlas-review-rank, decimal-leading-zero); font-weight: 900; }
+.atlas-review__ranking li span {
+    justify-self: start;
+    max-width: 100%;
+    padding: .4em .55em;
+    background: var(--review-ink);
+    color: var(--review-paper);
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+.atlas-review__ranking li:nth-child(2n) span { transform: rotate(-1deg); }
+.atlas-review__ranking li:first-child span { color: var(--review-ink); background: var(--review-red); }
+.atlas-review__ranking li strong { white-space: nowrap; }
+
+@media (max-width: 600px) {
+    html:has(.atlas-review[open]) { scrollbar-gutter: auto; }
+    .atlas-review { width: 100%; max-height: 100dvh; height: 100dvh; border: 0; border-radius: 0; }
+    .atlas-review__shell { height: 100%; }
+    .atlas-review__stage { flex: 1; }
+    .atlas-review__deck { flex: 1; }
+    .atlas-review__poster { min-height: 100%; padding: 34px 20px; }
+    .atlas-review__header { padding-top: env(safe-area-inset-top); }
+    .atlas-review__footer { padding-bottom: env(safe-area-inset-bottom); }
+    .atlas-review__poster--cover .atlas-review__print::before { inset: -10% -54% 4% 30%; opacity: .84; }
+    .atlas-review__poster--cover .atlas-review__print::after { width: 66%; height: 40%; }
+    .atlas-review__year-mark { font-size: clamp(78px, 25vw, 135px); }
+    .atlas-review__months { gap: 3px; }
+    .atlas-review__month-count, .atlas-review__month-label { font-size: .65rem; }
+    .atlas-review__metric { padding: .5rem; }
+    .atlas-review__print::before, .atlas-review__print::after { max-width: 72%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .atlas-review__poster--cover .atlas-review__year-mark {
+        animation: atlas-review-year-print 530ms cubic-bezier(.16, 1, .3, 1) backwards;
+    }
+
+    .atlas-review__poster--cover .atlas-review__heading {
+        animation: atlas-review-ink-wipe 370ms 110ms cubic-bezier(.21, .76, .22, 1) backwards;
+    }
+
+    .atlas-review__poster--volume .atlas-review__figure strong {
+        transform-origin: left center;
+        animation: atlas-review-number-sweep 560ms 170ms cubic-bezier(.22, .82, .18, 1) backwards;
+    }
+
+    .atlas-review__poster--accuracy .atlas-review__figure strong {
+        transform-origin: .5em 85%;
+        animation: atlas-review-score-stamp 420ms 190ms cubic-bezier(.16, .72, .32, 1) backwards;
+    }
+
+    .atlas-review__figure span, .atlas-review__figure-rule { animation: atlas-review-fade 200ms 460ms ease-out backwards; }
+    .atlas-review__poster--volume .atlas-review__metrics,
+    .atlas-review__poster--accuracy .atlas-review__metrics { animation: atlas-review-fade 220ms 660ms ease-out backwards; }
+
+    .atlas-review__month:not(.is-future) .atlas-review__month-bar::before {
+        transform-origin: center bottom;
+        animation: atlas-review-grow-column 390ms calc(75ms + var(--month-delay) + var(--handoff-delay, 0ms)) cubic-bezier(.2, .78, .28, 1) backwards;
+    }
+
+    .atlas-review__month-count:not(:empty) {
+        animation: atlas-review-fade 170ms calc(350ms + var(--month-delay) + var(--handoff-delay, 0ms)) ease-out backwards;
+    }
+
+    .atlas-review__poster--rhythm .atlas-review__metrics { animation: atlas-review-fade 240ms 680ms ease-out backwards; }
+
+    .atlas-review__ranking li {
+        --rank-shift: -36px;
+        animation: atlas-review-rank-strip 390ms calc(90ms + var(--rank-delay) + var(--handoff-delay, 0ms)) cubic-bezier(.17, .82, .29, 1) backwards;
+    }
+
+    .atlas-review__ranking li:nth-child(even) { --rank-shift: 36px; }
+    .atlas-review__ranking li:first-child { animation-duration: 500ms; }
+    .atlas-review__poster--vocabulary .atlas-review__metrics { animation: atlas-review-ink-wipe 430ms 80ms ease-out backwards; }
+    .atlas-review__poster--summary .atlas-review__metrics { animation: atlas-review-fade 330ms 140ms ease-out backwards; }
+}
+
+@keyframes atlas-review-year-print {
+    from { opacity: 0; transform: translate(-.14em, .08em) rotate(-15deg) skew(-9deg); }
+    to { opacity: 1; transform: rotate(-8deg) skew(-9deg); }
+}
+
+@keyframes atlas-review-ink-wipe {
+    from { clip-path: inset(-4% 100% -4% -4%); }
+    to { clip-path: inset(-4% -4% -4% -4%); }
+}
+
+@keyframes atlas-review-number-sweep {
+    0% { clip-path: inset(-8% 100% -8% -5%); transform: translateX(-.12em) scaleX(.85); }
+    66% { clip-path: inset(-8% -5% -8% -5%); transform: scaleX(1.035); }
+    100% { clip-path: inset(-8% -5% -8% -5%); transform: scaleX(1); }
+}
+
+@keyframes atlas-review-score-stamp {
+    0% { opacity: 0; transform: translateY(-.14em) scale(1.14) rotate(-3deg); }
+    56% { opacity: 1; transform: translateY(.025em) scale(.985); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes atlas-review-grow-column {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
+}
+
+@keyframes atlas-review-rank-strip {
+    0% { opacity: 0; transform: translateX(var(--rank-shift)); }
+    75% { opacity: 1; transform: translateX(calc(var(--rank-shift) * -.08)); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes atlas-review-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}

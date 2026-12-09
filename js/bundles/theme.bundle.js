@@ -54,6 +54,7 @@ function applyTheme(theme) {
     if (!theme) return;
     try {
         root.setAttribute('data-theme', theme);
+        window.AtlasSeasonalEvent?.useOrdinaryTheme();
         window.AppData.preferences.setTheme(theme).catch((error) => console.warn('[Theme] 保存主题失败:', error));
         themePreferenceController.recordInternalTheme(theme);
     } catch (e) {}
@@ -63,6 +64,7 @@ function applyDefaultTheme() {
     const root = document.documentElement;
     try {
         root.removeAttribute('data-theme');
+        window.AtlasSeasonalEvent?.useOrdinaryTheme();
         window.AppData.preferences.setTheme('default').catch((error) => console.warn('[Theme] 保存主题失败:', error));
         themePreferenceController.recordInternalTheme('default');
     } catch (e) {}

@@ -141,3 +141,28 @@
         width: min(250px, calc(100vw - 88px));
     }
 }
+.theme-seasonal-controls:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .55rem .8rem;
+  margin-inline-start: auto;
+  font-size: .82rem;
+}
+
+.theme-seasonal-controls > span { opacity: .8; }
+
+@media (max-width: 560px) {
+  #theme-switcher-modal .theme-modal-header:has(.theme-seasonal-controls:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .theme-seasonal-controls:not([hidden]) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    margin-inline-start: 0;
+  }
+}
