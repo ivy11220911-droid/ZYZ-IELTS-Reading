@@ -36,7 +36,7 @@
 |---|---|---|
 | **Atlas**（十二月版） | `Atlas-2026-12-part1-Program.zip`（程序本体 8MB）<br>`Atlas-2026-12-part2-PDF.zip`（PDF 第 1 卷 82MB）<br>`Atlas-2026-12-part3-PDF.zip`（第 2 卷 84MB）<br>`Atlas-2026-12-part4-PDF.zip`（第 3 卷 80MB）<br>或本页绿色 `Code` → `Download ZIP`（一次拿全，等同 4 个包合体） | 四个包**全部下载**，解压到**同一个文件夹**，提示合并时选「合并」；解压后双击 `index.html` |
 | **PASSAGE by ZYZ**（2026-12-01-r2） | Releases 页里的 `PASSAGE-2026-12-01-r2.zip` | 解压后双击 HTML，先读 `使用说明.txt` |
-| **十二月汇总表格**（高频 / 中频 / 低频） | Releases 页里的 `Frequency-Tables-2026-12.xlsx`<br>仓库内也有一份：`十二月资料/12月高频表格.xlsx`（另附图片版 png） | 用 Excel / WPS 打开，可筛选、排序 |
+| **十二月汇总表格**（高频 / 中频 / 低频） | Releases 页里的 `Frequency-Tables-2026-12.xlsx`<br>仓库内也有一份：`十二月资料/Frequency-Tables-2026-12.xlsx`（另附图片版 `.png`） | 用 Excel / WPS 打开，可筛选、排序 |
 | **十二月文章 PDF**（按频率分 4 包） | `Passage-PDF-High-2026-12.zip`（高频 79 篇 · 73MB）<br>`Passage-PDF-Mid-2026-12.zip`（中频 59 篇 · 57MB）<br>`Passage-PDF-Low-2026-12.zip`（低频 117 篇 · 103MB）<br>`Passage-PDF-Background-2026-12.zip`（背景知识 22 篇 · 27MB） | 各包解压后是 `十二月文章/…` 目录，可只下自己需要的档位 |
 
 > 本仓库根目录（`index.html` / `js/` / `css/` / `assets/` / `ReadingPractice/`）就是 **Atlas** 的源码，用 `Download ZIP` 拿到的是同一份。
@@ -77,7 +77,7 @@ python3 -m http.server 8000
 | `index.html` | Atlas 主程序入口 |
 | `js/` `css/` `assets/` | Atlas 的脚本、样式与资源（**不能删**，否则打不开） |
 | `ReadingPractice/` | **281 篇雅思阅读 PDF 题目**（按编号命名） |
-| `十二月资料/` | **十二月高频 / 中频 / 低频汇总表格**：`12月高频表格.xlsx`（可筛选）＋ `12月高频表格.png`（图片版，手机直接看） |
+| `十二月资料/` | **十二月高频 / 中频 / 低频汇总表格**：`Frequency-Tables-2026-12.xlsx`（可筛选）＋ `Frequency-Tables-2026-12.png`（图片版，手机直接看） |
 | `PASSAGE-1011/` | PASSAGE **旧版**（2026-10-11-r3），仅作存档保留，**已不再更新**，请使用上方 Release 里的最新版 |
 
 PASSAGE 最新版为单文件网页，不占用以上目录。
